@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>Mi Ato - Asistente de Escritorio</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --eye-color: #38bdf8;
+      --eye-glow: rgba(56, 189, 248, 0.45);
+      --panel-bg: #111318;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px;
+      user-select: none;
+    }
+
+    /* Barra superior discreta */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .status-dot.listening { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .status-dot.thinking { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+    .status-dot.speaking { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Rostro animado de Ato */
+    .face-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      width: 100%;
+      cursor: pointer;
+    }
+
+    .eyes {
+      display: flex;
+      gap: 48px;
+      align-items: center;
+      justify-content: center;
+      height: 120px;
+    }
+
+    .eye {
+      width: 68px;
+      height: 92px;
+      background: var(--eye-color);
+      border-radius: 36px;
+      box-shadow: 0 0 35px var(--eye-glow);
+      transition: all 0.25s ease;
+      animation: blink 5s infinite;
+    }
+
+    /* Estados visuales */
+    .state-listening .eye {
+      background: #f87171;
+      box-shadow: 0 0 40px rgba(248, 113, 113, 0.6);
+      transform: scale(1.08);
+      animation: none;
+    }
+
+    .state-thinking .eye {
+      background: #fbbf24;
+      box-shadow: 0 0 35px rgba(251, 191, 36, 0.5);
+      height: 36px;
+      border-radius: 20px;
+      animation: pulse 0.9s infinite alternate;
+    }
+
+    .state-speaking .eye {
+      animation: talk 0.35s infinite alternate;
+    }
+
+    @keyframes blink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.08); }
+    }
+
+    @keyframes pulse {
+      from { transform: translateY(-6px); opacity: 0.7; }
+      to { transform: translateY(6px); opacity: 1; }
+    }
+
+    @keyframes talk {
+      from { height: 78px; transform: scaleX(1.02); }
+      to { height: 102px; transform: scaleX(0.96); }
+    }
+
+    .subtitle {
+      text-align: center;
+      max-width: 90%;
+      font-size: 1.05rem;
+      line-height: 1.4;
+      color: var(--text);
+      min-height: 48px;
+      padding: 0 12px;
+      opacity: 0.9;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Controles inferiores */
+    .controls {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .talk-btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 14px 30px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .talk-btn:active { transform: scale(0.95); }
+    .talk-btn.active { background: var(--danger); color: #fff; box-shadow: 0 0 20px rgba(239, 68, 68, 0.45); }
+
+    .proactive-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 13px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    /* Modal de configuración */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h2 { font-size: 1.2rem; }
+    .modal-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+
+    label { font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+    input, select {
+      background: #1c2029;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-save {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-close {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="status-badge">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Listo</span>
+    </div>
+    <button class="icon-btn" id="openSettings" title="Configuración">⚙️</button>
+  </div>
+
+  <div class="face-container" id="faceArea">
+    <div class="eyes">
+      <div class="eye"></div>
+      <div class="eye"></div>
+    </div>
+    <div class="subtitle" id="subtitle">Toca "Hablar" o mi cara para platicar.</div>
+    <div class="hint" id="timerInfo">Iniciativa propia: cada 45 min</div>
+  </div>
+
+  <div class="controls">
+    <button class="talk-btn" id="talkBtn">🎤 Hablar</button>
+    <button class="proactive-btn" id="testProactiveBtn">✨ Saludar ahora</button>
+  </div>
+
+  <!-- Modal de ajustes -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-card">
+      <h2>Configurar tu Ato</h2>
+      <p>Pega tu clave gratuita de Google AI Studio (Gemini API). Se guarda solo en tu teléfono.</p>
+      <label>
+        API Key de Gemini (Gratis)
+        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+      </label>
+      <label>
+        Nombre de tu asistente
+        <input type="text" id="botNameInput" value="Ato" />
+      </label>
+      <label>
+        Iniciativa propia (hablar solo cada...)
+        <select id="intervalSelect">
+          <option value="0">Desactivada</option>
+          <option value="1">1 minuto (solo para probar)</option>
+          <option value="30">30 minutos</option>
+          <option value="45" selected>45 minutos</option>
+          <option value="60">60 minutos</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="btn-close" id="closeSettings">Cerrar</button>
+        <button class="btn-save" id="saveSettings">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const faceArea = document.getElementById('faceArea');
+    const subtitle = document.getElementById('subtitle');
+    const talkBtn = document.getElementById('talkBtn');
+    const testProactiveBtn = document.getElementById('testProactiveBtn');
+    const timerInfo = document.getElementById('timerInfo');
+
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettings = document.getElementById('openSettings');
+    const closeSettings = document.getElementById('closeSettings');
+    const saveSettings = document.getElementById('saveSettings');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const botNameInput = document.getElementById('botNameInput');
+    const intervalSelect = document.getElementById('intervalSelect');
+
+    let config = {
+      apiKey: localStorage.getItem('ato_api_key') || '',
+      botName: localStorage.getItem('ato_name') || 'Ato',
+      intervalMin: parseInt(localStorage.getItem('ato_interval') || '45', 10)
+    };
+
+    // Memoria corta (máximo 6 turnos para ahorrar tokens)
+    let chatHistory = [];
+    let isListening = false;
+    let proactiveTimer = null;
+
+    // Mantener la pantalla encendida si el navegador lo soporta
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+    requestWakeLock();
+
+    function setState(state, text) {
+      faceArea.className = 'face-container state-' + state;
+      statusDot.className = 'status-dot ' + state;
+      statusText.textContent = text;
+    }
+
+    function updateTimerUI() {
+      timerInfo.textContent = config.intervalMin > 0
+        ? `Iniciativa propia: cada ${config.intervalMin} min`
+        : 'Iniciativa propia: desactivada';
+    }
+
+    function resetProactiveTimer() {
+      if (proactiveTimer) clearInterval(proactiveTimer);
+      if (config.intervalMin > 0) {
+        proactiveTimer = setInterval(() => {
+          triggerProactiveMessage();
+        }, config.intervalMin * 60 * 1000);
+      }
+      updateTimerUI();
+    }
+
+    // Configuración
+    openSettings.onclick = () => {
+      apiKeyInput.value = config.apiKey;
+      botNameInput.value = config.botName;
+      intervalSelect.value = config.intervalMin;
+      settingsModal.classList.add('open');
+    };
+    closeSettings.onclick = () => settingsModal.classList.remove('open');
+    saveSettings.onclick = () => {
+      config.apiKey = apiKeyInput.value.trim();
+      config.botName = botNameInput.value.trim() || 'Ato';
+      config.intervalMin = parseInt(intervalSelect.value, 10);
+      localStorage.setItem('ato_api_key', config.apiKey);
+      localStorage.setItem('ato_name', config.botName);
+      localStorage.setItem('ato_interval', config.intervalMin);
+      settingsModal.classList.remove('open');
+      resetProactiveTimer();
+    };
+
+    // Voz de salida (Text-to-Speech gratis y nativo)
+    function speak(text) {
+      subtitle.textContent = text;
+      if (!('speechSynthesis' in window)) {
+        setState('idle', 'Listo');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'es-MX';
+      utter.rate = 1.02;
+      utter.pitch = 1.0;
+
+      utter.onstart = () => setState('speaking', 'Hablando...');
+      utter.onend = () => setState('idle', 'Listo');
+      utter.onerror = () => setState('idle', 'Listo');
+      window.speechSynthesis.speak(utter);
+    }
+
+    // Llamada a Gemini API (modelo rápido y económico en tokens)
+    async function askAI(userText, isProactive = false) {
+      setState('thinking', 'Pensando...');
+
+      if (!config.apiKey) {
+        const demoMsg = isProactive
+          ? `¡Hola! Soy ${config.botName}. Cuando pongas tu clave gratuita de Gemini en ⚙️, te voy a poder platicar de verdad.`
+          : `Te escuché decir: "${userText}". Agrega tu clave gratuita en el ícono de ajustes arriba para activar mi cerebro.`;
+        speak(demoMsg);
+        return;
+      }
+
+      const systemPrompt = `Eres ${config.botName}, un compañero de escritorio amigable, cálido y con sentido del humor. Respondes en español, en máximo 2 frases cortas, de forma conversacional para ser leída en voz alta.`;
+
+      const contents = [
+        ...chatHistory,
+        { role: 'user', parts: [{ text: userText }] }
+      ];
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${config.apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents,
+              generationConfig: { maxOutputTokens: 90, temperature: 0.8 }
+            })
+          }
+        );
+
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude responder esta vez, intenta de nuevo.';
+
+        if (!isProactive) {
+          chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+          chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+          if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
+        }
+
+        speak(reply.replace(/\*/g, ''));
+      } catch (err) {
+        speak('Ups, hubo un problema de conexión. Revisa tu internet o tu clave en ajustes.');
+      }
+    }
+
+    function triggerProactiveMessage() {
+      const hora = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
+      const prompt = `Son las ${hora}. Inicia una conversación espontánea, breve y simpática de 1 frase con tu dueño en su escritorio.`;
+      askAI(prompt, true);
+    }
+
+    // Oído (Speech-to-Text gratis y nativo)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'es-MX';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        talkBtn.classList.add('active');
+        talkBtn.textContent = '⏹ Escuchando...';
+        setState('listening', 'Escuchando...');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        subtitle.textContent = `"${transcript}"`;
+        askAI(transcript, false);
+      };
+
+      recognition.onerror = () => {
+        setState('idle', 'Listo');
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        talkBtn.classList.remove('active');
+        talkBtn.textContent = '🎤 Hablar';
+      };
+    }
+
+    function toggleListen() {
+      if (!recognition) {
+        speak('Tu navegador no soporta reconocimiento de voz. Ábreme en Google Chrome en tu Samsung.');
+        return;
+      }
+      if (isListening) {
+        recognition.stop();
+      } else {
+        window.speechSynthesis.cancel();
+        recognition.start();
+      }
+    }
+
+    talkBtn.onclick = toggleListen;
+    faceArea.onclick = toggleListen;
+    testProactiveBtn.onclick = triggerProactiveMessage;
+
+    resetProactiveTimer();
+  </script>
+</body>
+</html>
