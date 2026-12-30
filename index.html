@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#000000" />
-  <title>Mi Ato - Asistente de Escritorio</title>
+  <title>Susho - Asistente de Escritorio</title>
   <style>
     :root {
       --bg: #000000;
@@ -33,7 +33,6 @@
       user-select: none;
     }
 
-    /* Barra superior discreta */
     .top-bar {
       width: 100%;
       display: flex;
@@ -78,7 +77,6 @@
       place-items: center;
     }
 
-    /* Rostro animado de Ato */
     .face-container {
       flex: 1;
       display: flex;
@@ -108,7 +106,6 @@
       animation: blink 5s infinite;
     }
 
-    /* Estados visuales */
     .state-listening .eye {
       background: #f87171;
       box-shadow: 0 0 40px rgba(248, 113, 113, 0.6);
@@ -125,7 +122,7 @@
     }
 
     .state-speaking .eye {
-      animation: talk 0.35s infinite alternate;
+      animation: talk 0.45s infinite alternate;
     }
 
     @keyframes blink {
@@ -140,18 +137,18 @@
 
     @keyframes talk {
       from { height: 78px; transform: scaleX(1.02); }
-      to { height: 102px; transform: scaleX(0.96); }
+      to { height: 98px; transform: scaleX(0.97); }
     }
 
     .subtitle {
       text-align: center;
-      max-width: 90%;
+      max-width: 92%;
       font-size: 1.05rem;
-      line-height: 1.4;
+      line-height: 1.45;
       color: var(--text);
-      min-height: 48px;
+      min-height: 52px;
       padding: 0 12px;
-      opacity: 0.9;
+      opacity: 0.95;
     }
 
     .hint {
@@ -159,12 +156,13 @@
       color: var(--muted);
     }
 
-    /* Controles inferiores */
     .controls {
       display: flex;
       gap: 14px;
       align-items: center;
       margin-bottom: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
     }
 
     .talk-btn {
@@ -193,7 +191,6 @@
       cursor: pointer;
     }
 
-    /* Modal de configuración */
     .modal {
       position: fixed;
       inset: 0;
@@ -283,18 +280,26 @@
     <button class="proactive-btn" id="testProactiveBtn">✨ Saludar ahora</button>
   </div>
 
-  <!-- Modal de ajustes -->
   <div class="modal" id="settingsModal">
     <div class="modal-card">
-      <h2>Configurar tu Ato</h2>
+      <h2>Configurar a Susho</h2>
       <p>Pega tu clave gratuita de Google AI Studio (Gemini API). Se guarda solo en tu teléfono.</p>
       <label>
         API Key de Gemini (Gratis)
         <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
       </label>
       <label>
-        Nombre de tu asistente
-        <input type="text" id="botNameInput" value="Ato" />
+        Nombre del asistente
+        <input type="text" id="botNameInput" value="Susho" />
+      </label>
+      <label>
+        Modelo de Gemini
+        <select id="modelSelect">
+          <option value="auto" selected>Automático (prueba varios)</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
+        </select>
       </label>
       <label>
         Iniciativa propia (hablar solo cada...)
@@ -328,20 +333,20 @@
     const saveSettings = document.getElementById('saveSettings');
     const apiKeyInput = document.getElementById('apiKeyInput');
     const botNameInput = document.getElementById('botNameInput');
+    const modelSelect = document.getElementById('modelSelect');
     const intervalSelect = document.getElementById('intervalSelect');
 
     let config = {
-      apiKey: localStorage.getItem('ato_api_key') || '',
-      botName: localStorage.getItem('ato_name') || 'Ato',
-      intervalMin: parseInt(localStorage.getItem('ato_interval') || '45', 10)
+      apiKey: (localStorage.getItem('susho_api_key') || localStorage.getItem('ato_api_key') || '').trim(),
+      botName: localStorage.getItem('susho_name') || 'Susho',
+      model: localStorage.getItem('susho_model') || 'auto',
+      intervalMin: parseInt(localStorage.getItem('susho_interval') || '45', 10)
     };
 
-    // Memoria corta (máximo 6 turnos para ahorrar tokens)
     let chatHistory = [];
     let isListening = false;
     let proactiveTimer = null;
 
-    // Mantener la pantalla encendida si el navegador lo soporta
     async function requestWakeLock() {
       try {
         if ('wakeLock' in navigator) {
@@ -373,26 +378,39 @@
       updateTimerUI();
     }
 
-    // Configuración
     openSettings.onclick = () => {
       apiKeyInput.value = config.apiKey;
       botNameInput.value = config.botName;
+      modelSelect.value = config.model;
       intervalSelect.value = config.intervalMin;
       settingsModal.classList.add('open');
     };
     closeSettings.onclick = () => settingsModal.classList.remove('open');
     saveSettings.onclick = () => {
       config.apiKey = apiKeyInput.value.trim();
-      config.botName = botNameInput.value.trim() || 'Ato';
+      config.botName = botNameInput.value.trim() || 'Susho';
+      config.model = modelSelect.value;
       config.intervalMin = parseInt(intervalSelect.value, 10);
-      localStorage.setItem('ato_api_key', config.apiKey);
-      localStorage.setItem('ato_name', config.botName);
-      localStorage.setItem('ato_interval', config.intervalMin);
+      localStorage.setItem('susho_api_key', config.apiKey);
+      localStorage.setItem('susho_name', config.botName);
+      localStorage.setItem('susho_model', config.model);
+      localStorage.setItem('susho_interval', config.intervalMin);
       settingsModal.classList.remove('open');
       resetProactiveTimer();
     };
 
-    // Voz de salida (Text-to-Speech gratis y nativo)
+    function pickOlderMaleVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const esVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
+      const preferred = esVoices.find(v => /jorge|carlos|diego|raul|enrique|alvaro|alonso|pablo|male|hombre|es-gt|es-mx/i.test(v.name + ' ' + v.lang));
+      return preferred || esVoices[0] || null;
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickOlderMaleVoice();
+    }
+
     function speak(text) {
       subtitle.textContent = text;
       if (!('speechSynthesis' in window)) {
@@ -401,9 +419,11 @@
       }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'es-MX';
-      utter.rate = 1.02;
-      utter.pitch = 1.0;
+      const voice = pickOlderMaleVoice();
+      if (voice) utter.voice = voice;
+      utter.lang = (voice && voice.lang) || 'es-GT';
+      utter.rate = 0.9;
+      utter.pitch = 0.72;
 
       utter.onstart = () => setState('speaking', 'Hablando...');
       utter.onend = () => setState('idle', 'Listo');
@@ -411,67 +431,92 @@
       window.speechSynthesis.speak(utter);
     }
 
-    // Llamada a Gemini API (modelo rápido y económico en tokens)
+    async function callGeminiModel(modelName, systemPrompt, contents) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 110, temperature: 0.8 }
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        const err = new Error(`${modelName}: ${msg}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new Error(`${modelName}: respuesta vacía`);
+      }
+      return text;
+    }
+
     async function askAI(userText, isProactive = false) {
       setState('thinking', 'Pensando...');
 
       if (!config.apiKey) {
         const demoMsg = isProactive
-          ? `¡Hola! Soy ${config.botName}. Cuando pongas tu clave gratuita de Gemini en ⚙️, te voy a poder platicar de verdad.`
-          : `Te escuché decir: "${userText}". Agrega tu clave gratuita en el ícono de ajustes arriba para activar mi cerebro.`;
+          ? `Hola, soy ${config.botName}. Pon tu clave de Gemini en el engrane para platicar en serio.`
+          : `Te escuché decir: "${userText}". Agrega tu clave de Gemini en el engrane de arriba.`;
         speak(demoMsg);
         return;
       }
 
-      const systemPrompt = `Eres ${config.botName}, un compañero de escritorio amigable, cálido y con sentido del humor. Respondes en español, en máximo 2 frases cortas, de forma conversacional para ser leída en voz alta.`;
+      const systemPrompt = `Eres ${config.botName}, un compañero de escritorio con alma de señor mayor: sereno, sabio, cálido, con humor seco y pausado. Hablas español natural de Guatemala. Responde en máximo 2 frases cortas, listas para leerse en voz alta.`;
 
       const contents = [
         ...chatHistory,
         { role: 'user', parts: [{ text: userText }] }
       ];
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${config.apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemPrompt }] },
-              contents,
-              generationConfig: { maxOutputTokens: 90, temperature: 0.8 }
-            })
+      const modelsToTry = config.model === 'auto'
+        ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite']
+        : [config.model];
+
+      let lastError = null;
+      for (const modelName of modelsToTry) {
+        try {
+          const reply = await callGeminiModel(modelName, systemPrompt, contents);
+          if (!isProactive) {
+            chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+            chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+            if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
           }
-        );
-
-        const data = await res.json();
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude responder esta vez, intenta de nuevo.';
-
-        if (!isProactive) {
-          chatHistory.push({ role: 'user', parts: [{ text: userText }] });
-          chatHistory.push({ role: 'model', parts: [{ text: reply }] });
-          if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
+          speak(reply.replace(/\*/g, ''));
+          return;
+        } catch (err) {
+          lastError = err;
+          if (err.status === 401 || err.status === 403) break;
         }
-
-        speak(reply.replace(/\*/g, ''));
-      } catch (err) {
-        speak('Ups, hubo un problema de conexión. Revisa tu internet o tu clave en ajustes.');
       }
+
+      const errMsg = lastError ? `Error: ${lastError.message}` : 'Error desconocido al consultar Gemini.';
+      speak(errMsg);
     }
 
     function triggerProactiveMessage() {
-      const hora = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
-      const prompt = `Son las ${hora}. Inicia una conversación espontánea, breve y simpática de 1 frase con tu dueño en su escritorio.`;
+      const hora = new Date().toLocaleTimeString('es-GT', {
+        timeZone: 'America/Guatemala',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      const prompt = `Son las ${hora} en Guatemala. Inicia una conversación breve, cálida y con tono de señor mayor en el escritorio.`;
       askAI(prompt, true);
     }
 
-    // Oído (Speech-to-Text gratis y nativo)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
-      recognition.lang = 'es-MX';
+      recognition.lang = 'es-GT';
       recognition.interimResults = false;
 
       recognition.onstart = () => {
@@ -487,10 +532,7 @@
         askAI(transcript, false);
       };
 
-      recognition.onerror = () => {
-        setState('idle', 'Listo');
-      };
-
+      recognition.onerror = () => setState('idle', 'Listo');
       recognition.onend = () => {
         isListening = false;
         talkBtn.classList.remove('active');
@@ -500,7 +542,7 @@
 
     function toggleListen() {
       if (!recognition) {
-        speak('Tu navegador no soporta reconocimiento de voz. Ábreme en Google Chrome en tu Samsung.');
+        speak('Este navegador no soporta micrófono. Ábrelo en Chrome.');
         return;
       }
       if (isListening) {
