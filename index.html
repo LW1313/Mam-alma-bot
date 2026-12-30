@@ -1,1 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>Susho - Asistente de Escritorio</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --face-color: #38bdf8;
+      --face-glow: rgba(56, 189, 248, 0.45);
+      --panel-bg: #111318;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px;
+      user-select: none;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .status-dot.listening { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .status-dot.thinking { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+    .status-dot.speaking { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .face-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      width: 100%;
+      cursor: pointer;
+    }
+
+    /* Carita completa de Susho */
+    .face {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    .brows {
+      display: flex;
+      gap: 64px;
+      margin-bottom: -14px;
+    }
+
+    .brow {
+      width: 52px;
+      height: 7px;
+      background: var(--face-color);
+      border-radius: 999px;
+      opacity: 0.7;
+      box-shadow: 0 0 12px var(--face-glow);
+      transition: all 0.25s ease;
+    }
+
+    .eyes {
+      display: flex;
+      gap: 48px;
+      align-items: center;
+      justify-content: center;
+      height: 98px;
+    }
+
+    .eye {
+      width: 64px;
+      height: 86px;
+      background: var(--face-color);
+      border-radius: 34px;
+      box-shadow: 0 0 35px var(--face-glow);
+      position: relative;
+      transition: all 0.25s ease;
+      animation: blink 5s infinite;
+    }
+
+    .eye::after {
+      content: "";
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .mouth {
+      width: 78px;
+      height: 26px;
+      border-bottom: 8px solid var(--face-color);
+      border-radius: 0 0 42px 42px;
+      filter: drop-shadow(0 0 12px var(--face-glow));
+      transition: all 0.25s ease;
+    }
+
+    /* Estado: Escuchando */
+    .state-listening .brow,
+    .state-listening .eye {
+      background: #f87171;
+      box-shadow: 0 0 40px rgba(248, 113, 113, 0.6);
+    }
+    .state-listening .eye {
+      transform: scale(1.06);
+      animation: none;
+    }
+    .state-listening .mouth {
+      width: 30px;
+      height: 30px;
+      border: 6px solid #f87171;
+      border-radius: 50%;
+      filter: drop-shadow(0 0 12px rgba(248, 113, 113, 0.6));
+    }
+
+    /* Estado: Pensando */
+    .state-thinking .brow:first-child { transform: rotate(-10deg) translateY(-4px); }
+    .state-thinking .brow:last-child { transform: rotate(6deg) translateY(2px); }
+    .state-thinking .brow,
+    .state-thinking .eye {
+      background: #fbbf24;
+      box-shadow: 0 0 35px rgba(251, 191, 36, 0.5);
+    }
+    .state-thinking .eye {
+      height: 34px;
+      border-radius: 20px;
+      animation: pulse 0.9s infinite alternate;
+    }
+    .state-thinking .mouth {
+      width: 44px;
+      height: 8px;
+      border: none;
+      background: #fbbf24;
+      border-radius: 999px;
+      filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.5));
+    }
+
+    /* Estado: Hablando */
+    .state-speaking .eye {
+      animation: talkEye 0.45s infinite alternate;
+    }
+    .state-speaking .mouth {
+      width: 56px;
+      height: 30px;
+      border: none;
+      background: var(--face-color);
+      border-radius: 12px 12px 32px 32px;
+      animation: talkMouth 0.28s infinite alternate;
+    }
+
+    @keyframes blink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.08); }
+    }
+
+    @keyframes pulse {
+      from { transform: translateY(-5px); opacity: 0.75; }
+      to { transform: translateY(5px); opacity: 1; }
+    }
+
+    @keyframes talkEye {
+      from { height: 74px; transform: scaleX(1.02); }
+      to { height: 92px; transform: scaleX(0.97); }
+    }
+
+    @keyframes talkMouth {
+      from { height: 14px; border-radius: 999px; }
+      to { height: 34px; border-radius: 12px 12px 32px 32px; }
+    }
+
+    .subtitle {
+      text-align: center;
+      max-width: 92%;
+      font-size: 1.05rem;
+      line-height: 1.45;
+      color: var(--text);
+      min-height: 52px;
+      padding: 0 12px;
+      opacity: 0.95;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .talk-btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 14px 30px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .talk-btn:active { transform: scale(0.95); }
+    .talk-btn.active { background: var(--danger); color: #fff; box-shadow: 0 0 20px rgba(239, 68, 68, 0.45); }
+
+    .proactive-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 13px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h2 { font-size: 1.2rem; }
+    .modal-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+
+    label { font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+    input, select {
+      background: #1c2029;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-save {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-close {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="status-badge">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Listo</span>
+    </div>
+    <button class="icon-btn" id="openSettings" title="Configuración">⚙️</button>
+  </div>
+
+  <div class="face-container" id="faceArea">
+    <div class="face">
+      <div class="brows">
+        <div class="brow"></div>
+        <div class="brow"></div>
+      </div>
+      <div class="eyes">
+        <div class="eye"></div>
+        <div class="eye"></div>
+      </div>
+      <div class="mouth"></div>
+    </div>
+    <div class="subtitle" id="subtitle">Toca "Hablar" o mi carita para platicar.</div>
+    <div class="hint" id="timerInfo">Iniciativa propia: cada 45 min</div>
+  </div>
+
+  <div class="controls">
+    <button class="talk-btn" id="talkBtn">🎤 Hablar</button>
+    <button class="proactive-btn" id="testProactiveBtn">✨ Saludar ahora</button>
+  </div>
+
+  <div class="modal" id="settingsModal">
+    <div class="modal-card">
+      <h2>Configurar a Susho</h2>
+      <p>Pega tu clave gratuita de Google AI Studio (Gemini API). Se guarda solo en tu teléfono.</p>
+      <label>
+        API Key de Gemini (Gratis)
+        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+      </label>
+      <label>
+        Nombre del asistente
+        <input type="text" id="botNameInput" value="Susho" />
+      </label>
+      <label>
+        Modelo de Gemini
+        <select id="modelSelect">
+          <option value="auto" selected>Automático (prueba varios)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+        </select>
+      </label>
+      <label>
+        Iniciativa propia (hablar solo cada...)
+        <select id="intervalSelect">
+          <option value="0">Desactivada</option>
+          <option value="1">1 minuto (solo para probar)</option>
+          <option value="30">30 minutos</option>
+          <option value="45" selected>45 minutos</option>
+          <option value="60">60 minutos</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="btn-close" id="closeSettings">Cerrar</button>
+        <button class="btn-save" id="saveSettings">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const faceArea = document.getElementById('faceArea');
+    const subtitle = document.getElementById('subtitle');
+    const talkBtn = document.getElementById('talkBtn');
+    const testProactiveBtn = document.getElementById('testProactiveBtn');
+    const timerInfo = document.getElementById('timerInfo');
+
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettings = document.getElementById('openSettings');
+    const closeSettings = document.getElementById('closeSettings');
+    const saveSettings = document.getElementById('saveSettings');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const botNameInput = document.getElementById('botNameInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const intervalSelect = document.getElementById('intervalSelect');
+
+    let config = {
+      apiKey: (localStorage.getItem('susho_api_key') || localStorage.getItem('ato_api_key') || '').trim(),
+      botName: localStorage.getItem('susho_name') || 'Susho',
+      model: localStorage.getItem('susho_model') || 'auto',
+      intervalMin: parseInt(localStorage.getItem('susho_interval') || '45', 10)
+    };
+
+    let chatHistory = [];
+    let isListening = false;
+    let proactiveTimer = null;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+    requestWakeLock();
+
+    function setState(state, text) {
+      faceArea.className = 'face-container state-' + state;
+      statusDot.className = 'status-dot ' + state;
+      statusText.textContent = text;
+    }
+
+    function updateTimerUI() {
+      timerInfo.textContent = config.intervalMin > 0
+        ? `Iniciativa propia: cada ${config.intervalMin} min`
+        : 'Iniciativa propia: desactivada';
+    }
+
+    function resetProactiveTimer() {
+      if (proactiveTimer) clearInterval(proactiveTimer);
+      if (config.intervalMin > 0) {
+        proactiveTimer = setInterval(() => {
+          triggerProactiveMessage();
+        }, config.intervalMin * 60 * 1000);
+      }
+      updateTimerUI();
+    }
+
+    openSettings.onclick = () => {
+      apiKeyInput.value = config.apiKey;
+      botNameInput.value = config.botName;
+      modelSelect.value = config.model;
+      intervalSelect.value = config.intervalMin;
+      settingsModal.classList.add('open');
+    };
+    closeSettings.onclick = () => settingsModal.classList.remove('open');
+    saveSettings.onclick = () => {
+      config.apiKey = apiKeyInput.value.trim();
+      config.botName = botNameInput.value.trim() || 'Susho';
+      config.model = modelSelect.value;
+      config.intervalMin = parseInt(intervalSelect.value, 10);
+      localStorage.setItem('susho_api_key', config.apiKey);
+      localStorage.setItem('susho_name', config.botName);
+      localStorage.setItem('susho_model', config.model);
+      localStorage.setItem('susho_interval', config.intervalMin);
+      settingsModal.classList.remove('open');
+      resetProactiveTimer();
+    };
+
+    function pickOlderMaleVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const esVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
+      const preferred = esVoices.find(v => /jorge|carlos|diego|raul|enrique|alvaro|alonso|pablo|male|hombre|es-gt|es-mx/i.test(v.name + ' ' + v.lang));
+      return preferred || esVoices[0] || null;
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickOlderMaleVoice();
+    }
+
+    function speak(text) {
+      subtitle.textContent = text;
+      if (!('speechSynthesis' in window)) {
+        setState('idle', 'Listo');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = pickOlderMaleVoice();
+      if (voice) utter.voice = voice;
+      utter.lang = (voice && voice.lang) || 'es-GT';
+      utter.rate = 0.9;
+      utter.pitch = 0.72;
+
+      utter.onstart = () => setState('speaking', 'Hablando...');
+      utter.onend = () => setState('idle', 'Listo');
+      utter.onerror = () => setState('idle', 'Listo');
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function callGeminiModel(modelName, systemPrompt, contents) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 110, temperature: 0.8 }
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        const err = new Error(`${modelName}: ${msg}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new Error(`${modelName}: respuesta vacía`);
+      }
+      return text;
+    }
+
+    async function askAI(userText, isProactive = false) {
+      setState('thinking', 'Pensando...');
+
+      if (!config.apiKey) {
+        const demoMsg = isProactive
+          ? `Hola, soy ${config.botName}. Pon tu clave de Gemini en el engrane para platicar en serio.`
+          : `Te escuché decir: "${userText}". Agrega tu clave de Gemini en el engrane de arriba.`;
+        speak(demoMsg);
+        return;
+      }
+
+      const systemPrompt = `Eres ${config.botName}, un compañero de escritorio con alma de señor mayor: sereno, sabio, cálido, con humor seco y pausado. Hablas español natural de Guatemala. Responde en máximo 2 frases cortas, listas para leerse en voz alta.`;
+
+      const contents = [
+        ...chatHistory,
+        { role: 'user', parts: [{ text: userText }] }
+      ];
+
+      const modelsToTry = config.model === 'auto'
+        ? ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
+        : [config.model];
+
+      let lastError = null;
+      for (const modelName of modelsToTry) {
+        try {
+          const reply = await callGeminiModel(modelName, systemPrompt, contents);
+          if (!isProactive) {
+            chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+            chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+            if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
+          }
+          speak(reply.replace(/\*/g, ''));
+          return;
+        } catch (err) {
+          lastError = err;
+          if (err.status === 401 || err.status === 403) break;
+        }
+      }
+
+      const errMsg = lastError ? `Error: ${lastError.message}` : 'Error desconocido al consultar Gemini.';
+      speak(errMsg);
+    }
+
+    function triggerProactiveMessage() {
+      const hora = new Date().toLocaleTimeString('es-GT', {
+        timeZone: 'America/Guatemala',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      const prompt = `Son las ${hora} en Guatemala. Inicia una conversación breve, cálida y con tono de señor mayor en el escritorio.`;
+      askAI(prompt, true);
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'es-GT';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        talkBtn.classList.add('active');
+        talkBtn.textContent = '⏹ Escuchando...';
+        setState('listening', 'Escuchando...');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        subtitle.textContent = `"${transcript}"`;
+        askAI(transcript, false);
+      };
+
+      recognition.onerror = () => setState('idle', 'Listo');
+      recognition.onend = () => {
+        isListening = false;
+        talkBtn.classList.remove('active');
+        talkBtn.textContent = '🎤 Hablar';
+      };
+    }
+
+    function toggleListen() {
+      if (!recognition) {
+        speak('Este navegador no soporta micrófono. Ábrelo en Chrome.');
+        return;
+      }
+      if (isListening) {
+        recognition.stop();
+      } else {
+        window.speechSynthesis.cancel();
+        recognition.start();
+      }
+    }
+
+    talkBtn.onclick = toggleListen;
+    faceArea.onclick = toggleListen;
+    testProactiveBtn.onclick = triggerProactiveMessage;
+
+    resetProactiveTimer();
+  </script>
+</body>
+</html>
